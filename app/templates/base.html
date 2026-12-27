@@ -16,6 +16,7 @@
   <nav>
     <a href="{{ url_for('index') }}" {% if request.endpoint in ('index', 'network', 'network_new', 'network_edit') %}aria-current="page"{% endif %}>Netze</a>
     <a href="{{ url_for('hosts') }}" {% if request.endpoint == 'hosts' %}aria-current="page"{% endif %}>Alle Hosts</a>
+    <a href="{{ url_for('calculator') }}" {% if request.endpoint == 'calculator' %}aria-current="page"{% endif %}>Netzrechner</a>
   </nav>
   <form method="post" action="{{ url_for('logout') }}">{{ csrf() }}<button class="quiet">Abmelden</button></form>
 </header>

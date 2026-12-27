@@ -5,7 +5,7 @@ import secrets
 
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
-from . import auth, db, scanner, validate
+from . import auth, db, netcalc, scanner, validate
 
 HOST_SQL = """SELECT h.*, n.name AS network, n.vlan FROM hosts h JOIN networks n ON n.id=h.network_id"""
 
@@ -102,6 +102,19 @@ def create_app():
     def logout():
         auth.logout()
         return redirect(url_for("login"))
+
+    # ---- Netzrechner ----
+    @app.get("/netzrechner")
+    def calculator():
+        ip, prefix = request.args.get("ip", ""), request.args.get("prefix", "24")
+        result = message = None
+        if ip:
+            try:
+                result = netcalc.calculate(ip, prefix)
+            except validate.Invalid as e:
+                message = str(e)
+        return render_template("calculator.html", ip=ip, prefix=prefix, masks=netcalc.MASKS,
+                               r=result, message=message)
 
     # ---- Netze ----
     @app.get("/")

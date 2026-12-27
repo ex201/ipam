@@ -4,7 +4,7 @@ import time
 import pytest
 
 import app as ipam
-from app import auth, db, scanner, validate
+from app import auth, db, netcalc, scanner, validate
 
 PW = "test-passwort-lokal"
 
@@ -202,3 +202,25 @@ def test_scan_profile_is_checked(net):
     post(net, "/netze/1/scan", "/", profile="-oN /tmp/x")
     assert not scanner.running()
     assert get(net, "/netze/1/scan").json == {}
+
+
+@pytest.mark.parametrize("ip,prefix,hosts,first,last,broadcast", [
+    ("192.168.1.77", 24, "254", "192.168.1.1", "192.168.1.254", "192.168.1.255"),
+    ("172.16.5.9", 20, "4.094", "172.16.0.1", "172.16.15.254", "172.16.15.255"),
+    ("10.0.0.5", 30, "2", "10.0.0.5", "10.0.0.6", "10.0.0.7"),
+    ("10.0.0.5", 31, "2", "10.0.0.4", "10.0.0.5", None),
+    ("10.0.0.5", 32, "1", "10.0.0.5", "10.0.0.5", None),
+    ("8.8.8.8", 0, "4.294.967.294", "0.0.0.1", "255.255.255.254", "255.255.255.255"),
+])
+def test_calculate(ip, prefix, hosts, first, last, broadcast):
+    r = netcalc.calculate(ip, prefix)
+    assert (r["hosts"], r["first"], r["last"], r["broadcast"]) == (hosts, first, last, broadcast)
+
+
+def test_calculator_page(admin):
+    html = get(admin, "/netzrechner").text
+    assert "/24 – 255.255.255.0" in html and 'value="24" selected' in html and "Erster Host" not in html
+    html = get(admin, "/netzrechner?ip=192.168.1.77&prefix=26").text
+    assert "192.168.1.64/26" in html and "192.168.1.65" in html and 'value="26" selected' in html
+    assert "keine gültige" in get(admin, "/netzrechner?ip=1.2.3&prefix=24").text
+    assert "aus der Liste" in get(admin, "/netzrechner?ip=1.2.3.4&prefix=33").text

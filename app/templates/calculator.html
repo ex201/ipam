@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Netzrechner – IPAM{% endblock %}
+{% block body %}
+<h1>Netzrechner</h1>
+{% if message %}<p class="notice error" role="alert">{{ message }}</p>{% endif %}
+<form method="get" class="form">
+  <label>IP-Adresse <input class="mono" name="ip" value="{{ ip }}" placeholder="192.168.1.10" required autofocus></label>
+  <label>Netzmaske <select class="mono" name="prefix">
+    {% for p, mask in masks %}<option value="{{ p }}" {% if prefix == p|string %}selected{% endif %}>/{{ p }} – {{ mask }}</option>{% endfor %}
+  </select></label>
+  <div class="actions"><button class="primary">Berechnen</button></div>
+</form>
+{% if r %}
+<section class="result" aria-label="Ergebnis">
+  <h2 class="mono">{{ r.cidr }}</h2>
+  <dl>
+    <dt>Nutzbare Hosts</dt><dd>{{ r.hosts }}</dd>
+    <dt>Erster Host</dt><dd>{{ r.first }}</dd>
+    <dt>Letzter Host</dt><dd>{{ r.last }}</dd>
+    <dt>Netzadresse</dt><dd>{{ r.network }}</dd>
+    <dt>Broadcast</dt><dd>{{ r.broadcast or '–' }}</dd>
+    <dt>Netzmaske</dt><dd>{{ r.netmask }}</dd>
+    <dt>Wildcard-Maske</dt><dd>{{ r.wildcard }}</dd>
+    <dt>Adressen insgesamt</dt><dd>{{ r.addresses }}</dd>
+  </dl>
+</section>
+{% endif %}
+{% endblock %}

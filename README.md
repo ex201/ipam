@@ -19,6 +19,8 @@ Netze und Hosts lassen sich auch aus einer JSON-Datei übernehmen (vorhandene Ei
     cp import.example.json data/import.json
     docker compose run --rm ipam python manage.py import /data/import.json
 
+Unter **Netzrechner** lassen sich zu IP-Adresse und Netzmaske Netzgröße, erster und letzter Host und Broadcast berechnen.
+
 ## Gut zu wissen
 
 - **Passwort vergessen:** `set-password` erneut ausführen; alle Sitzungen werden dabei abgemeldet.
