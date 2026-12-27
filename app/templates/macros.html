@@ -1,18 +1,48 @@
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 
-{% macro host_table(hosts, show_net) %}
+{% macro strip(map, label) %}
+<svg class="strip" viewBox="0 0 {{ map.size }} 1" preserveAspectRatio="none" role="img" aria-label="{{ label }}">
+  <rect class="free" width="{{ map.size }}" height="1"/>
+  {% for state, x, width in map.strip %}<rect class="{{ state }}" x="{{ x }}" width="{{ width }}" height="1"/>{% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro address_map(map, net, used) %}
+<section class="map" aria-label="Adresskarte">
+  <div class="grid"><svg viewBox="0 0 {{ map.width }} {{ map.height }}" role="group" aria-label="{{ used }} Adressen eingetragen, {{ map.free }} frei für feste Vergabe">
+    {% for row in map.rows %}<text x="0" y="{{ row.y }}">{{ row.text }}</text>{% endfor %}
+    {% for c in map.cells %}
+    {%- if c.host_id %}<a href="{{ url_for('host_edit', host_id=c.host_id) }}" aria-label="{{ c.title }}"><rect class="{{ c.state }}" x="{{ c.x }}" y="{{ c.y }}" width="10" height="10" rx="2"><title>{{ c.title }}</title></rect></a>
+    {%- else %}<rect class="{{ c.state }}" x="{{ c.x }}" y="{{ c.y }}" width="10" height="10" rx="2"><title>{{ c.title }}</title></rect>{% endif %}
+    {%- endfor %}
+  </svg></div>
+  <p id="address" class="readout mono" data-empty="Auf ein Feld zeigen, um die Adresse zu sehen">Auf ein Feld zeigen, um die Adresse zu sehen</p>
+  <ul class="key">
+    <li><i class="used"></i>belegt</li><li><i class="offline"></i>offline</li><li><i class="gateway"></i>Gateway</li><li><i class="free"></i>frei</li>
+    {% if net.dhcp %}<li><i class="lease"></i>DHCP <span class="mono lines">{{ net.dhcp }}</span></li>{% endif %}
+  </ul>
+</section>
+{% endmacro %}
+
+{% macro host_table(hosts, show_net, net=none) %}
 <div class="scroll">
 <table id="hosts">
   <thead><tr><th>IP-Adresse</th><th>Hostname</th>{% if show_net %}<th>Netz</th><th>VLAN</th>{% endif %}
     <th>Belegte Ports</th><th>Notiz</th><th>Zuletzt gesehen</th></tr></thead>
   <tbody>
+  {% set ns = namespace(lease=false) %}
   {% for h in hosts %}
-  <tr>
-    <td class="mono"><a href="{{ url_for('host_edit', host_id=h.id) }}">{{ h.ip }}</a>{% if h.in_dhcp %} <span class="tag" title="Liegt in einem DHCP-Bereich">DHCP</span>{% endif %}</td>
-    <td>{{ h.hostname or '–' }}</td>
+  {# Netzseite: Trennzeile, sobald die Liste in einen DHCP-Bereich kommt oder ihn verlässt #}
+  {% if not show_net and h.in_dhcp != ns.lease %}
+  <tr class="group{% if h.in_dhcp %} lease{% endif %}"><th colspan="5" scope="rowgroup">{{ 'Aus dem DHCP-Bereich' if h.in_dhcp else 'Feste Adressen' }}</th></tr>
+  {% set ns.lease = h.in_dhcp %}
+  {% endif %}
+  <tr{% if h.in_dhcp %} class="lease"{% endif %}>
+    <td class="mono ip"><a href="{{ url_for('host_edit', host_id=h.id) }}">{{ h.ip }}</a>{% if h.in_dhcp %}{% if show_net %} <span class="tag" title="Liegt in einem DHCP-Bereich">DHCP</span>{% else %}<span class="sr"> DHCP</span>{% endif %}{% endif %}</td>
+    <td class="name">{{ h.hostname or '–' }}</td>
     {% if show_net %}<td><a href="{{ url_for('network', net_id=h.network_id) }}">{{ h.network }}</a></td><td class="mono">{{ h.vlan or '–' }}</td>{% endif %}
     <td class="ports">
-      {%- for p in h.ports %}<span class="port{% if p.manual %} manual{% endif %}"><b>{{ p.port }}{% if p.proto == 'udp' %}/udp{% endif %}</b>{% if p.service %} {{ p.service }}{% endif %}</span> {% else %}–{% endfor -%}
+      {%- for p in h.ports %}<span class="port{% if p.manual %} manual{% endif %}"><b>{{ p.port }}{% if p.proto == 'udp' %}/udp{% endif %}</b>{% if p.service %} {{ p.service }}{% endif %}</span> {% else %}<span class="none">keine</span>{% endfor -%}
     </td>
     <td class="note">{{ h.note }}</td>
     <td class="seen">{% if h.online == 1 %}<span class="state on">online</span>{% elif h.online == 0 %}<span class="state off">offline</span>{% else %}<span class="state">nicht geprüft</span>{% endif %}

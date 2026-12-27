@@ -1,17 +1,17 @@
-{% extends "base.html" %}{% from "macros.html" import csrf, host_table, filter %}
+{% extends "base.html" %}{% from "macros.html" import csrf, host_table, filter, address_map %}
 {% block title %}{{ net.name }} – IPAM{% endblock %}
 {% block body %}
-<div class="head">
-  <h1>{{ net.name }}</h1>
+<div class="head hero">
+  <div class="title">
+    <h1>{{ net.name }}</h1>
+    <p>{% if net.cidr %}<span class="cidr">{{ net.cidr }}</span>{% endif %}
+      {% if net.vlan %}<span>VLAN {{ net.vlan }}</span>{% endif %}
+      {% if net.gateway %}<span>Gateway <span class="mono">{{ net.gateway }}</span></span>{% endif %}</p>
+  </div>
+  {% if map %}<p class="free"><b>{{ map.free }}</b> frei für feste Adressen</p>{% endif %}
   <a class="button" href="{{ url_for('network_edit', net_id=net.id) }}">Netz bearbeiten</a>
 </div>
-<dl class="facts">
-  <div><dt>VLAN</dt><dd>{{ net.vlan or '–' }}</dd></div>
-  <div><dt>Netz</dt><dd>{{ net.cidr or '–' }}</dd></div>
-  <div><dt>Gateway</dt><dd>{{ net.gateway or '–' }}</dd></div>
-  {% if net.dhcp %}<div><dt>DHCP</dt><dd class="lines">{{ net.dhcp }}</dd></div>{% endif %}
-  {% if size %}<div><dt>Belegt</dt><dd>{{ hosts|length }} von {{ size }}</dd></div>{% endif %}
-</dl>
+{% if map and map.cells %}{{ address_map(map, net, hosts|length) }}{% endif %}
 {% if net.note %}<p class="prose">{{ net.note }}</p>{% endif %}
 
 {% if scannable %}
@@ -33,6 +33,6 @@
 
 {% if net.cidr %}
 <div class="head sub"><h2>Hosts</h2>{% if hosts %}{{ filter() }}{% endif %}<a class="button" href="{{ url_for('host_new', net_id=net.id) }}">Host eintragen</a></div>
-{% if hosts %}{{ host_table(hosts, false) }}{% else %}<p class="empty">Noch keine Hosts. Starte einen Scan oder trage sie von Hand ein.</p>{% endif %}
+{% if hosts %}{{ host_table(hosts, false, net) }}{% else %}<p class="empty">Noch keine Hosts. Starte einen Scan oder trage sie von Hand ein.</p>{% endif %}
 {% else %}<p class="empty">Dieses VLAN hat kein IPv4-Netz. Trage unter „Netz bearbeiten“ eines ein, um Hosts zu verwalten.</p>{% endif %}
 {% endblock %}

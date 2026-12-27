@@ -6,11 +6,11 @@ Netze, VLANs, Hosts und belegte Ports verwalten und per nmap/fping scannen. Ein 
 
 Alle Daten in den Bildern sind erfunden.
 
-**Netze** mit VLAN, Gateway, DHCP-Bereichen und Belegung
+**Netze** mit VLAN, Gateway, DHCP-Bereichen, Belegungsstreifen und freien Adressen
 
 ![Übersicht der Netze](docs/screenshots/netze.png)
 
-**Netz** mit Scan, Hosts und belegten Ports
+**Netz** mit Adresskarte, Scan, Hosts und belegten Ports
 
 ![Ein Netz mit seinen Hosts](docs/screenshots/netz.png)
 
@@ -45,6 +45,9 @@ Netze und Hosts lassen sich auch aus einer JSON-Datei übernehmen (vorhandene Ei
 
 Je Netz lassen sich **DHCP-Bereiche** eintragen. Adressen darin sind in den Listen markiert und werden
 beim Eintragen neuer Hosts nicht vorgeschlagen.
+
+Jedes Netz bis /22 zeigt eine **Adresskarte**: ein Feld je Adresse, farbig nach belegt, offline, Gateway, DHCP und frei.
+Ein Klick auf ein belegtes Feld öffnet den Host.
 
 Unter **Netzrechner** lassen sich zu IP-Adresse und Netzmaske Netzgröße, erster und letzter Host und Broadcast berechnen.
 

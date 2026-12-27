@@ -1,10 +1,11 @@
+import ipaddress
 import re
 import time
 
 import pytest
 
 import app as ipam
-from app import auth, db, netcalc, scanner, validate
+from app import addressmap, auth, db, netcalc, scanner, validate
 
 PW = "test-passwort-lokal"
 
@@ -235,8 +236,9 @@ def test_dhcp_ranges(net):
     assert 'value="192.168.1.6"' in get(net, "/netze/1/hosts/neu").text
     for ip in ("192.168.1.3", "192.168.1.6"):
         post(net, "/netze/1/hosts/neu", "/netze/neu", ip=ip)
-    for url in ("/netze/1", "/hosts"):
-        assert get(net, url).text.count('class="tag"') == 1
+    assert get(net, "/hosts").text.count('class="tag"') == 1
+    page = get(net, "/netze/1").text
+    assert page.count('<tr class="lease">') == 1 and "Aus dem DHCP-Bereich" in page and "Feste Adressen" in page
 
 
 @pytest.mark.parametrize("dhcp,text", [
@@ -263,3 +265,16 @@ def test_old_database_gets_dhcp_column(tmp_path, monkeypatch):
     db.init()
     with db.connect() as con:
         assert tuple(con.execute("SELECT name, dhcp FROM networks").fetchone()) == ("alt", "")
+
+
+def test_address_map():
+    hosts = [{"id": 7, "ip_num": int(ipaddress.IPv4Address("10.0.0.10")), "hostname": "nas", "online": 0}]
+    m = addressmap.build("10.0.0.0/24", "10.0.0.1", "10.0.0.100-10.0.0.199", hosts)
+    # 256 Adressen ohne Netz, Broadcast, Gateway, 100 DHCP-Adressen und den Host
+    assert m["free"] == 152 and len(m["cells"]) == 256 and len(m["rows"]) == 4
+    states = [c["state"] for c in m["cells"]]
+    assert states[0] == states[255] == "edge" and states[1] == "gateway"
+    assert states[10] == "offline" and states[100] == "lease" and states[2] == "free"
+    assert m["cells"][10]["title"] == "10.0.0.10: nas, offline"
+    assert addressmap.build("10.0.0.0/16", "", "", [])["cells"] is None
+    assert addressmap.build(None, "", "", []) is None

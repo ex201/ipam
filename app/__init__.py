@@ -5,7 +5,7 @@ import secrets
 
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
-from . import auth, db, netcalc, scanner, validate
+from . import addressmap, auth, db, netcalc, scanner, validate
 
 HOST_SQL = """SELECT h.*, n.name AS network, n.vlan, n.dhcp FROM hosts h JOIN networks n ON n.id=h.network_id"""
 
@@ -126,8 +126,11 @@ def create_app():
                 "SELECT n.*, (SELECT COUNT(*) FROM hosts WHERE network_id=n.id) AS hosts, "
                 "(SELECT MAX(finished) FROM scans WHERE network_id=n.id AND status='done') AS scanned "
                 "FROM networks n ORDER BY n.vlan IS NULL, n.vlan, n.name").fetchall()
-        return render_template("index.html", nets=[dict(r, size=_usable(r["cidr"]) if r["cidr"] else 0)
-                                                   for r in rows])
+            nets = [dict(r, size=_usable(r["cidr"]) if r["cidr"] else 0,
+                         map=addressmap.build(r["cidr"], r["gateway"], r["dhcp"], con.execute(
+                             "SELECT * FROM hosts WHERE network_id=?", (r["id"],)).fetchall()))
+                    for r in rows]
+        return render_template("index.html", nets=nets)
 
     @app.route("/netze/neu", methods=["GET", "POST"], endpoint="network_new")
     @app.route("/netze/<int:net_id>/bearbeiten", methods=["GET", "POST"])
@@ -162,7 +165,7 @@ def create_app():
             hosts = _with_ports(con, con.execute(HOST_SQL + " WHERE n.id=? ORDER BY ip_num", (net_id,)).fetchall())
             scan = con.execute("SELECT * FROM scans WHERE network_id=? ORDER BY id DESC LIMIT 1", (net_id,)).fetchone()
         return render_template("network.html", net=net, hosts=hosts, scan=scan, busy=scanner.running(),
-                               size=_usable(net["cidr"]) if net["cidr"] else 0,
+                               map=addressmap.build(net["cidr"], net["gateway"], net["dhcp"], hosts),
                                scannable=validate.scannable(net["cidr"]))
 
     # ---- Hosts ----
