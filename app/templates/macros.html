@@ -8,7 +8,7 @@
   <tbody>
   {% for h in hosts %}
   <tr>
-    <td class="mono"><a href="{{ url_for('host_edit', host_id=h.id) }}">{{ h.ip }}</a></td>
+    <td class="mono"><a href="{{ url_for('host_edit', host_id=h.id) }}">{{ h.ip }}</a>{% if h.in_dhcp %} <span class="tag" title="Liegt in einem DHCP-Bereich">DHCP</span>{% endif %}</td>
     <td>{{ h.hostname or '–' }}</td>
     {% if show_net %}<td><a href="{{ url_for('network', net_id=h.network_id) }}">{{ h.network }}</a></td><td class="mono">{{ h.vlan or '–' }}</td>{% endif %}
     <td class="ports">

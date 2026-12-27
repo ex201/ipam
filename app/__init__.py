@@ -7,7 +7,7 @@ from flask import Flask, abort, flash, g, jsonify, redirect, render_template, re
 
 from . import auth, db, netcalc, scanner, validate
 
-HOST_SQL = """SELECT h.*, n.name AS network, n.vlan FROM hosts h JOIN networks n ON n.id=h.network_id"""
+HOST_SQL = """SELECT h.*, n.name AS network, n.vlan, n.dhcp FROM hosts h JOIN networks n ON n.id=h.network_id"""
 
 
 def _secret_key():
@@ -30,7 +30,8 @@ def _with_ports(con, hosts):
     ports = {}
     for p in con.execute("SELECT * FROM ports ORDER BY port, proto"):
         ports.setdefault(p["host_id"], []).append(p)
-    return [dict(h, ports=ports.get(h["id"], [])) for h in hosts]
+    return [dict(h, ports=ports.get(h["id"], []),
+                 in_dhcp="dhcp" in h.keys() and validate.in_dhcp(h["ip_num"], h["dhcp"])) for h in hosts]
 
 
 def _usable(cidr):
@@ -44,7 +45,8 @@ def _next_free(con, net):
     used = {r["ip_num"] for r in con.execute("SELECT ip_num FROM hosts WHERE network_id=?", (net["id"],))}
     if net["gateway"]:
         used.add(int(ipaddress.IPv4Address(net["gateway"])))
-    return next((str(ip) for ip in ipaddress.IPv4Network(net["cidr"]).hosts() if int(ip) not in used), "")
+    return next((str(ip) for ip in ipaddress.IPv4Network(net["cidr"]).hosts()
+                 if int(ip) not in used and not validate.in_dhcp(int(ip), net["dhcp"])), "")
 
 
 def create_app():

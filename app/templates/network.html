@@ -9,6 +9,7 @@
   <div><dt>VLAN</dt><dd>{{ net.vlan or '–' }}</dd></div>
   <div><dt>Netz</dt><dd>{{ net.cidr or '–' }}</dd></div>
   <div><dt>Gateway</dt><dd>{{ net.gateway or '–' }}</dd></div>
+  {% if net.dhcp %}<div><dt>DHCP</dt><dd class="lines">{{ net.dhcp }}</dd></div>{% endif %}
   {% if size %}<div><dt>Belegt</dt><dd>{{ hosts|length }} von {{ size }}</dd></div>{% endif %}
 </dl>
 {% if net.note %}<p class="prose">{{ net.note }}</p>{% endif %}

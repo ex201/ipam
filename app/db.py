@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, created INTEGER NOT NULL, last_used INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS networks (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, vlan INTEGER, cidr TEXT UNIQUE,
-  gateway TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '');
+  gateway TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', dhcp TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS hosts (
   id INTEGER PRIMARY KEY, network_id INTEGER NOT NULL REFERENCES networks(id) ON DELETE CASCADE,
   ip TEXT NOT NULL UNIQUE, ip_num INTEGER NOT NULL,
@@ -52,6 +52,9 @@ def init():
         with connect() as con:
             con.execute("PRAGMA journal_mode=WAL")
             con.executescript(SCHEMA)
+            # Datenbanken von vor den DHCP-Bereichen nachrüsten
+            if "dhcp" not in {r["name"] for r in con.execute("PRAGMA table_info(networks)")}:
+                con.execute("ALTER TABLE networks ADD COLUMN dhcp TEXT NOT NULL DEFAULT ''")
     finally:
         os.umask(old)
 

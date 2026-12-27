@@ -41,6 +41,8 @@ td.mono, .seen, .use { white-space: nowrap; }
 .port.manual { border-color: var(--accent); }
 .legend { color: var(--muted); font-size: .85rem; } .legend .port + .port, .legend .port:not(:first-child) { margin-left: 1rem; }
 .seen small { display: block; }
+.lines { white-space: pre-line; }
+.tag { font: 600 .72rem system-ui, sans-serif; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 0 .3rem; }
 .state { color: var(--muted); } .on { color: var(--ok); } .off { color: var(--bad); }
 meter { width: 5rem; vertical-align: middle; margin-right: .3rem; }
 .facts { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; margin: 0; }

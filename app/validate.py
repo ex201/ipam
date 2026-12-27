@@ -34,6 +34,37 @@ def scannable(cidr):
         net.subnet_of(ipaddress.IPv4Network(p)) for p in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
 
+def dhcp_ranges(text, net):
+    """Eine Zeile pro Bereich: '192.168.1.100-192.168.1.200'. Gibt die bereinigte Schreibweise zurück."""
+    ranges = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if net is None:
+            raise Invalid("DHCP-Bereiche brauchen ein Netz.")
+        parts = [p.strip() for p in line.replace("–", "-").split("-")]
+        if len(parts) != 2:
+            raise Invalid(f"DHCP-Bereich „{line[:40]}“ nicht verstanden. Beispiel: 192.168.1.100-192.168.1.200")
+        start, end = (_ipv4(p, "DHCP-Bereich") for p in parts)
+        if start not in net or end not in net:
+            raise Invalid(f"DHCP-Bereich {start}-{end} liegt nicht in {net}.")
+        if start > end:
+            raise Invalid(f"DHCP-Bereich {start}-{end}: Der Anfang liegt hinter dem Ende.")
+        ranges.append((start, end))
+    ranges.sort()
+    for (_, end), (start, _) in zip(ranges, ranges[1:]):
+        if start <= end:
+            raise Invalid(f"DHCP-Bereiche überschneiden sich bei {start}.")
+    return "\n".join(f"{a}-{b}" for a, b in ranges)
+
+
+def in_dhcp(ip_num, stored):
+    """Liegt die Adresse (als Zahl) in einem der gespeicherten Bereiche?"""
+    return any(int(ipaddress.IPv4Address(a)) <= ip_num <= int(ipaddress.IPv4Address(b))
+               for a, b in (line.split("-") for line in stored.splitlines()))
+
+
 def network(con, data, network_id=None, skip_overlap=False):
     name = _text(data, "name", 60, "Name")
     if not name:
@@ -69,7 +100,8 @@ def network(con, data, network_id=None, skip_overlap=False):
             if net is None or ipaddress.IPv4Address(row["ip"]) not in net:
                 raise Invalid(f"Host {row['ip']} würde nicht mehr in das Netz passen.")
     return {"name": name, "vlan": vlan, "cidr": cidr, "gateway": gateway,
-            "note": _text(data, "note", 500, "Notiz")}
+            "note": _text(data, "note", 500, "Notiz"),
+            "dhcp": dhcp_ranges(_text(data, "dhcp", 1000, "DHCP-Bereiche"), net)}
 
 
 def find_network(con, ip):

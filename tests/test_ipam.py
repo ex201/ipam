@@ -224,3 +224,42 @@ def test_calculator_page(admin):
     assert "192.168.1.64/26" in html and "192.168.1.65" in html and 'value="26" selected' in html
     assert "keine gültige" in get(admin, "/netzrechner?ip=1.2.3&prefix=24").text
     assert "aus der Liste" in get(admin, "/netzrechner?ip=1.2.3.4&prefix=33").text
+
+
+def test_dhcp_ranges(net):
+    post(net, "/netze/1/bearbeiten", "/netze/1/bearbeiten", name="SRV", cidr="192.168.1.0/24", gateway="192.168.1.1",
+         dhcp="192.168.1.200 - 192.168.1.210\n192.168.1.2-192.168.1.5")
+    assert "192.168.1.2-192.168.1.5\n192.168.1.200-192.168.1.210" in get(net, "/netze/1").text
+    assert "192.168.1.2-192.168.1.5" in get(net, "/").text
+    # .1 ist Gateway, .2 bis .5 gehören dem DHCP-Server
+    assert 'value="192.168.1.6"' in get(net, "/netze/1/hosts/neu").text
+    for ip in ("192.168.1.3", "192.168.1.6"):
+        post(net, "/netze/1/hosts/neu", "/netze/neu", ip=ip)
+    for url in ("/netze/1", "/hosts"):
+        assert get(net, url).text.count('class="tag"') == 1
+
+
+@pytest.mark.parametrize("dhcp,text", [
+    ("192.168.1.10", "nicht verstanden"),
+    ("192.168.1.10-192.168.2.20", "liegt nicht in"),
+    ("192.168.1.20-192.168.1.10", "hinter dem Ende"),
+    ("192.168.1.10-192.168.1.20\n192.168.1.20-192.168.1.30", "überschneiden"),
+])
+def test_dhcp_validation(admin, dhcp, text):
+    assert text in post(admin, "/netze/neu", "/netze/neu", name="x", cidr="192.168.1.0/24", dhcp=dhcp).text
+
+
+def test_dhcp_needs_network(admin):
+    assert "brauchen ein Netz" in post(admin, "/netze/neu", "/netze/neu", name="x", dhcp="10.0.0.1-10.0.0.2").text
+
+
+def test_old_database_gets_dhcp_column(tmp_path, monkeypatch):
+    monkeypatch.setenv("IPAM_DATA", str(tmp_path))
+    with db.connect() as con:
+        con.execute("CREATE TABLE networks (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, vlan INTEGER, "
+                    "cidr TEXT UNIQUE, gateway TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')")
+        con.execute("INSERT INTO networks (name, cidr) VALUES ('alt', '10.0.0.0/24')")
+    db.init()
+    db.init()
+    with db.connect() as con:
+        assert tuple(con.execute("SELECT name, dhcp FROM networks").fetchone()) == ("alt", "")

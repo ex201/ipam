@@ -4,7 +4,7 @@
 <div class="head"><h1>Netze</h1><a class="button primary" href="{{ url_for('network_new') }}">Netz anlegen</a></div>
 {% if nets %}
 <div class="scroll"><table>
-  <thead><tr><th>VLAN</th><th>Name</th><th>Netz</th><th>Gateway</th><th>Belegt</th><th>Notiz</th><th>Letzter Scan</th></tr></thead>
+  <thead><tr><th>VLAN</th><th>Name</th><th>Netz</th><th>Gateway</th><th>DHCP</th><th>Belegt</th><th>Notiz</th><th>Letzter Scan</th></tr></thead>
   <tbody>
   {% for n in nets %}
   <tr>
@@ -12,6 +12,7 @@
     <td><a href="{{ url_for('network', net_id=n.id) }}">{{ n.name }}</a></td>
     <td class="mono">{{ n.cidr or '–' }}</td>
     <td class="mono">{{ n.gateway or '–' }}</td>
+    <td class="mono lines">{{ n.dhcp or '–' }}</td>
     <td class="use">{% if n.size %}<meter min="0" max="{{ n.size }}" value="{{ n.hosts }}"></meter> {{ n.hosts }} von {{ n.size }}{% else %}–{% endif %}</td>
     <td class="note">{{ n.note }}</td>
     <td class="seen">{{ n.scanned|when }}</td>

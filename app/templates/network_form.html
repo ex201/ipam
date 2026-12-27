@@ -8,6 +8,7 @@
   <label>VLAN-ID <input name="vlan" value="{{ v.vlan or '' }}" inputmode="numeric" pattern="[0-9]{1,4}"><small>1 bis 4094, leer bei Netzen ohne VLAN</small></label>
   <label>Netz <input class="mono" name="cidr" value="{{ v.cidr or '' }}" placeholder="192.168.1.0/24"><small>Leer, wenn das VLAN keine IPv4-Adressen hat</small></label>
   <label>Gateway <input class="mono" name="gateway" value="{{ v.gateway or '' }}" placeholder="192.168.1.1"></label>
+  <label>DHCP-Bereiche <textarea class="mono" name="dhcp" rows="3" maxlength="1000" placeholder="192.168.1.100-192.168.1.200">{{ v.dhcp or '' }}</textarea><small>Ein Bereich pro Zeile, Anfang und Ende mit Bindestrich</small></label>
   <label>Notiz <textarea name="note" rows="3" maxlength="500">{{ v.note or '' }}</textarea></label>
   <div class="actions"><button class="primary">Speichern</button><a class="button" href="{{ url_for('network', net_id=net_id) if net_id else url_for('index') }}">Abbrechen</a></div>
 </form>
