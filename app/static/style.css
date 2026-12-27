@@ -72,7 +72,28 @@ rect.lease { fill: var(--lease); } rect.free { fill: var(--free); } rect.edge { 
 .key .lines { display: inline-block; vertical-align: top; margin-left: .3rem; }
 i.used { background: var(--accent); } i.offline { background: var(--bad); } i.gateway { background: var(--text); }
 i.lease { background: var(--lease); } i.free { background: var(--free); }
-.strip { display: block; width: 11rem; height: 10px; margin-top: .35rem; border-radius: 2px; }
+.strip { display: block; width: 100%; height: 10px; margin-top: .35rem; border-radius: 2px; }
+/* Netzübersicht: passt ohne seitliches Schieben; Zweitangaben stehen unter der Hauptangabe */
+.nets small { display: block; }
+.nets .who a { font-weight: 600; overflow-wrap: anywhere; }
+.nets .addr { white-space: nowrap; }
+.nets .use { width: 34%; min-width: 11rem; white-space: normal; }
+.nets .use small { margin-top: .25rem; }
+.nets .note { min-width: 9rem; max-width: 18rem; }
+.lease-text { color: var(--lease-text); } .lease-text .lines { display: inline-block; vertical-align: top; margin-left: .3rem; color: var(--muted); }
+@media (max-width: 800px) {  /* schmal: jedes Netz als Block statt als Zeile */
+  .nets, .nets tbody, .nets td { display: block; }
+  .nets thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nets tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line); padding: .5rem 0; }
+  .nets tbody tr:last-child { border-bottom: 0; }
+  .nets td, .nets .note { border: 0; padding: .2rem .9rem; min-width: 0; max-width: none; width: auto; }
+  .nets .use { grid-column: 1 / -1; width: auto; }
+  .nets .num { grid-column: 1 / -1; }
+  .nets .num small { display: inline; margin-left: .3rem; }
+  .nets .num small::after { content: " frei"; }
+  .nets .note { grid-column: 1 / -1; }
+  .nets .seen { display: none; }
+}
 .num b { font: 600 1.05em var(--mono); } .num { white-space: nowrap; }
 .lines { white-space: pre-line; }
 .tag { font: 600 .72rem system-ui, sans-serif; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 0 .3rem; }
@@ -97,4 +118,4 @@ label { display: grid; gap: .25rem; font-weight: 600; } label input, label texta
 .result dd { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 .login { max-width: 21rem; margin: 14vh auto 0; } .login form { display: grid; gap: 1rem; margin-top: 1.2rem; }
 pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .8rem; white-space: pre-wrap; }
-@media (max-width: 600px) { .top nav { gap: .8rem; } .top nav a { white-space: nowrap; } .top form { margin-left: auto; } .top { flex-wrap: wrap; } main { padding: 1.2rem 1rem 2rem; } .top { padding: .6rem 1rem; gap: 1rem; } #filter { width: 100%; order: 3; } }
+@media (max-width: 600px) { .top nav { gap: .8rem; } .top nav a { white-space: nowrap; } .top form { margin-left: auto; } .top .quiet { padding-inline: .2rem; } .top { flex-wrap: wrap; padding-inline: .75rem; column-gap: .7rem; } main { padding: 1.2rem 1rem 2rem; } .top { padding: .6rem 1rem; gap: 1rem; } #filter { width: 100%; order: 3; } }

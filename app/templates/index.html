@@ -3,20 +3,18 @@
 {% block body %}
 <div class="head"><h1>Netze</h1><a class="button primary" href="{{ url_for('network_new') }}">Netz anlegen</a></div>
 {% if nets %}
-<div class="scroll"><table>
-  <thead><tr><th>VLAN</th><th>Name</th><th>Netz</th><th>Gateway</th><th>DHCP</th><th>Belegung</th><th>Frei</th><th>Notiz</th><th>Letzter Scan</th></tr></thead>
+<div class="scroll"><table class="nets">
+  <thead><tr><th>Name</th><th>Netz</th><th>Belegung</th><th>Frei</th><th>Notiz</th><th>Letzter Scan</th></tr></thead>
   <tbody>
   {% for n in nets %}
   <tr>
-    <td class="mono">{{ n.vlan or '–' }}</td>
-    <td><a href="{{ url_for('network', net_id=n.id) }}">{{ n.name }}</a></td>
-    <td class="mono">{{ n.cidr or '–' }}</td>
-    <td class="mono">{{ n.gateway or '–' }}</td>
-    <td class="mono lines">{{ n.dhcp or '–' }}</td>
-    <td class="use">{% if n.map %}{{ strip(n.map, n.hosts ~ ' von ' ~ n.size ~ ' Adressen belegt') }}{% else %}–{% endif %}</td>
-    <td class="num">{% if n.map %}<b>{{ n.map.free }}</b> <small>von {{ n.size }}</small>{% else %}–{% endif %}</td>
+    <td class="who"><a href="{{ url_for('network', net_id=n.id) }}">{{ n.name }}</a>{% if n.vlan %}<small>VLAN {{ n.vlan }}</small>{% endif %}</td>
+    <td class="addr"><span class="mono">{{ n.cidr or '–' }}</span>{% if n.gateway %}<small>Gateway <span class="mono">{{ n.gateway }}</span></small>{% endif %}</td>
+    <td class="use">{% if n.map %}{{ strip(n.map, n.hosts ~ ' von ' ~ n.size ~ ' Adressen belegt') }}{% else %}–{% endif %}
+      {%- if n.dhcp %}<small class="lease-text">DHCP <span class="mono lines">{{ n.dhcp }}</span></small>{% endif %}</td>
+    <td class="num">{% if n.map %}<b>{{ n.map.free }}</b><small>von {{ n.size }}</small>{% else %}–{% endif %}</td>
     <td class="note">{{ n.note }}</td>
-    <td class="seen">{{ n.scanned|when }}</td>
+    <td class="seen">{% if n.scanned %}{% set day, time = (n.scanned|when).split(' ') %}{{ day }}<small>{{ time }} Uhr</small>{% else %}<span class="none">nie</span>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>
