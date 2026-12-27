@@ -1,0 +1,9 @@
+{
+ "networks": [
+  {"name": "Server", "vlan": "100", "cidr": "192.168.100.0/24", "gateway": "192.168.100.1", "note": "Beispiel"},
+  {"name": "Clients", "vlan": "200"}
+ ],
+ "hosts": [
+  {"ip": "192.168.100.10", "hostname": "server01", "ports": "22 ssh\n443 https", "note": ""}
+ ]
+}

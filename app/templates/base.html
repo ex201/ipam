@@ -1,0 +1,28 @@
+{% from 'macros.html' import csrf %}
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}IPAM{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+{% if g.user %}
+<header class="top">
+  <a class="brand" href="{{ url_for('index') }}">IPAM</a>
+  <nav>
+    <a href="{{ url_for('index') }}" {% if request.endpoint in ('index', 'network', 'network_new', 'network_edit') %}aria-current="page"{% endif %}>Netze</a>
+    <a href="{{ url_for('hosts') }}" {% if request.endpoint == 'hosts' %}aria-current="page"{% endif %}>Alle Hosts</a>
+  </nav>
+  <form method="post" action="{{ url_for('logout') }}">{{ csrf() }}<button class="quiet">Abmelden</button></form>
+</header>
+{% endif %}
+<main>
+{% for m in get_flashed_messages() %}<p class="notice" role="status">{{ m }}</p>{% endfor %}
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>

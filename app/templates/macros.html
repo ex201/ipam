@@ -1,0 +1,29 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro host_table(hosts, show_net) %}
+<div class="scroll">
+<table id="hosts">
+  <thead><tr><th>IP-Adresse</th><th>Hostname</th>{% if show_net %}<th>Netz</th><th>VLAN</th>{% endif %}
+    <th>Belegte Ports</th><th>Notiz</th><th>Zuletzt gesehen</th></tr></thead>
+  <tbody>
+  {% for h in hosts %}
+  <tr>
+    <td class="mono"><a href="{{ url_for('host_edit', host_id=h.id) }}">{{ h.ip }}</a></td>
+    <td>{{ h.hostname or '–' }}</td>
+    {% if show_net %}<td><a href="{{ url_for('network', net_id=h.network_id) }}">{{ h.network }}</a></td><td class="mono">{{ h.vlan or '–' }}</td>{% endif %}
+    <td class="ports">
+      {%- for p in h.ports %}<span class="port{% if p.manual %} manual{% endif %}"><b>{{ p.port }}{% if p.proto == 'udp' %}/udp{% endif %}</b>{% if p.service %} {{ p.service }}{% endif %}</span> {% else %}–{% endfor -%}
+    </td>
+    <td class="note">{{ h.note }}</td>
+    <td class="seen">{% if h.online == 1 %}<span class="state on">online</span>{% elif h.online == 0 %}<span class="state off">offline</span>{% else %}<span class="state">nicht geprüft</span>{% endif %}
+      {% if h.last_seen %}<small>{{ h.last_seen|when }}</small>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p id="nohit" class="empty" hidden>Kein Host passt zum Filter.</p>
+<p class="legend"><span class="port manual"><b>443</b></span> von Hand eingetragen <span class="port"><b>443</b></span> vom Scan gefunden</p>
+{% endmacro %}
+
+{% macro filter() %}<input type="search" id="filter" placeholder="Filtern: IP, Name, Port …" aria-label="Hosts filtern">{% endmacro %}

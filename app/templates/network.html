@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% from "macros.html" import csrf, host_table, filter %}
+{% block title %}{{ net.name }} – IPAM{% endblock %}
+{% block body %}
+<div class="head">
+  <h1>{{ net.name }}</h1>
+  <a class="button" href="{{ url_for('network_edit', net_id=net.id) }}">Netz bearbeiten</a>
+</div>
+<dl class="facts">
+  <div><dt>VLAN</dt><dd>{{ net.vlan or '–' }}</dd></div>
+  <div><dt>Netz</dt><dd>{{ net.cidr or '–' }}</dd></div>
+  <div><dt>Gateway</dt><dd>{{ net.gateway or '–' }}</dd></div>
+  {% if size %}<div><dt>Belegt</dt><dd>{{ hosts|length }} von {{ size }}</dd></div>{% endif %}
+</dl>
+{% if net.note %}<p class="prose">{{ net.note }}</p>{% endif %}
+
+{% if scannable %}
+<section class="scan" aria-label="Scan">
+  {% if scan and scan.status == 'running' %}
+  <p id="scan" data-url="{{ url_for('scan_status', net_id=net.id) }}" role="status"><span class="spin"></span> <span id="scantext">{{ scan.detail }}</span></p>
+  <form method="post" action="{{ url_for('scan_cancel') }}">{{ csrf() }}<input type="hidden" name="net_id" value="{{ net.id }}"><button>Scan abbrechen</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('scan_start', net_id=net.id) }}">{{ csrf() }}
+    <select name="profile" aria-label="Umfang des Scans">
+      {% for key, label in profiles.items() %}<option value="{{ key }}" {% if key == 'standard' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="primary" {% if busy %}disabled{% endif %}>Scan starten</button>
+  </form>
+  <p>{% if busy %}Gerade läuft ein Scan in einem anderen Netz.{% elif scan %}Letzter Scan {{ scan.finished|when }}: {{ scan.detail }}{% else %}Noch nicht gescannt.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if net.cidr %}
+<div class="head sub"><h2>Hosts</h2>{% if hosts %}{{ filter() }}{% endif %}<a class="button" href="{{ url_for('host_new', net_id=net.id) }}">Host eintragen</a></div>
+{% if hosts %}{{ host_table(hosts, false) }}{% else %}<p class="empty">Noch keine Hosts. Starte einen Scan oder trage sie von Hand ein.</p>{% endif %}
+{% else %}<p class="empty">Dieses VLAN hat kein IPv4-Netz. Trage unter „Netz bearbeiten“ eines ein, um Hosts zu verwalten.</p>{% endif %}
+{% endblock %}

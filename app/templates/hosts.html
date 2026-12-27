@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% from "macros.html" import host_table, filter %}
+{% block title %}Alle Hosts – IPAM{% endblock %}
+{% block body %}
+<div class="head"><h1>Alle Hosts</h1>{% if hosts %}{{ filter() }}{% endif %}</div>
+{% if hosts %}{{ host_table(hosts, true) }}{% else %}<p class="empty">Noch keine Hosts eingetragen.</p>{% endif %}
+{% endblock %}

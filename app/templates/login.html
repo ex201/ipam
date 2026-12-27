@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Anmelden – IPAM{% endblock %}
+{% block body %}
+<section class="login">
+  <h1>IPAM</h1>
+  {% if not ready %}
+  <p class="notice">Es gibt noch keinen Zugang. Lege ihn auf dem Docker-Host an:</p>
+  <pre>docker compose run --rm ipam python manage.py set-password</pre>
+  {% else %}
+  {% if message %}<p class="notice error" role="alert">{{ message }}</p>{% endif %}
+  <form method="post">{{ csrf() }}
+    <label>Benutzername <input name="username" autocomplete="username" required autofocus></label>
+    <label>Passwort <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Anmelden</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
