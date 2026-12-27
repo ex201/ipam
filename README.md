@@ -2,6 +2,30 @@
 
 Netze, VLANs, Hosts und belegte Ports verwalten und per nmap/fping scannen. Ein Container (Flask, SQLite), nur HTTPS.
 
+## Screenshots
+
+Alle Daten in den Bildern sind erfunden.
+
+**Netze** mit VLAN, Gateway, DHCP-Bereichen und Belegung
+
+![Übersicht der Netze](docs/screenshots/netze.png)
+
+**Netz** mit Scan, Hosts und belegten Ports
+
+![Ein Netz mit seinen Hosts](docs/screenshots/netz.png)
+
+**Alle Hosts**, Adressen aus DHCP-Bereichen sind markiert
+
+![Liste aller Hosts](docs/screenshots/hosts.png)
+
+**Netz bearbeiten**
+
+![Formular zum Bearbeiten eines Netzes](docs/screenshots/netz-bearbeiten.png)
+
+**Netzrechner**
+
+![Netzrechner mit Ergebnis](docs/screenshots/netzrechner.png)
+
 ## Installation
 
 Voraussetzung: Linux-Host mit Docker und Compose. In `docker-compose.yml` unter `IPAM_CERT_SAN` die IP-Adresse
