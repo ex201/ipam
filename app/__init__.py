@@ -58,7 +58,8 @@ def create_app():
         SESSION_COOKIE_NAME="__Host-ipam", SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict")
     app.before_request(auth.guard)
-    app.jinja_env.globals.update(csrf_token=auth.csrf_token, profiles=scanner.PROFILES)
+    app.jinja_env.globals.update(csrf_token=auth.csrf_token, profiles=scanner.PROFILES,
+                                 host_profiles=scanner.HOST_PROFILES)
 
     @app.template_filter("when")
     def when(ts):
@@ -124,7 +125,7 @@ def create_app():
         with db.connect() as con:
             rows = con.execute(
                 "SELECT n.*, (SELECT COUNT(*) FROM hosts WHERE network_id=n.id) AS hosts, "
-                "(SELECT MAX(finished) FROM scans WHERE network_id=n.id AND status='done') AS scanned "
+                "(SELECT MAX(finished) FROM scans WHERE network_id=n.id AND status='done' AND target='') AS scanned "
                 "FROM networks n ORDER BY n.vlan IS NULL, n.vlan, n.name").fetchall()
             nets = [dict(r, size=_usable(r["cidr"]) if r["cidr"] else 0,
                          map=addressmap.build(r["cidr"], r["gateway"], r["dhcp"], con.execute(
@@ -163,7 +164,9 @@ def create_app():
         with db.connect() as con:
             net = _get(con, "networks", net_id)
             hosts = _with_ports(con, con.execute(HOST_SQL + " WHERE n.id=? ORDER BY ip_num", (net_id,)).fetchall())
-            scan = con.execute("SELECT * FROM scans WHERE network_id=? ORDER BY id DESC LIMIT 1", (net_id,)).fetchone()
+            # Scans einzelner Hosts erscheinen hier nur, solange sie laufen
+            scan = con.execute("SELECT * FROM scans WHERE network_id=? AND (target='' OR status='running') "
+                               "ORDER BY id DESC LIMIT 1", (net_id,)).fetchone()
         return render_template("network.html", net=net, hosts=hosts, scan=scan, busy=scanner.running(),
                                map=addressmap.build(net["cidr"], net["gateway"], net["dhcp"], hosts),
                                scannable=validate.scannable(net["cidr"]))
@@ -186,7 +189,13 @@ def create_app():
                 net_id = values["network_id"]
             else:
                 values = {"ip": _next_free(con, _get(con, "networks", net_id))}
-            message = None
+            message = scan = None
+            scannable = False
+            if host_id:
+                ip = _get(con, "hosts", host_id)["ip"]
+                scannable = validate.scannable(f"{ip}/32")
+                scan = con.execute("SELECT * FROM scans WHERE network_id=? AND target=? ORDER BY id DESC LIMIT 1",
+                                   (net_id, ip)).fetchone()
             if request.method == "POST":
                 try:
                     clean, ports = validate.host(con, request.form, host_id)
@@ -201,7 +210,8 @@ def create_app():
                     return redirect(url_for("network", net_id=clean["network_id"]))
                 except validate.Invalid as e:
                     message, values = str(e), request.form
-            return render_template("host_form.html", host_id=host_id, net_id=net_id, v=values, message=message)
+            return render_template("host_form.html", host_id=host_id, net_id=net_id, v=values, message=message,
+                                   scan=scan, scannable=scannable, busy=scanner.running())
 
     @app.post("/hosts/<int:host_id>/loeschen")
     def host_delete(host_id):
@@ -220,9 +230,22 @@ def create_app():
             flash(str(e))
         return redirect(url_for("network", net_id=net_id))
 
+    @app.post("/hosts/<int:host_id>/scan")
+    def host_scan(host_id):
+        with db.connect() as con:
+            host = _get(con, "hosts", host_id)
+        try:
+            scanner.start(host["network_id"], request.form.get("profile", ""), host["ip"])
+        except validate.Invalid as e:
+            flash(str(e))
+        return redirect(url_for("host_edit", host_id=host_id))
+
     @app.post("/scan/abbrechen")
     def scan_cancel():
         scanner.cancel()
+        host_id = request.form.get("host_id", 0, type=int)
+        if host_id:
+            return redirect(url_for("host_edit", host_id=host_id))
         return redirect(url_for("network", net_id=request.form.get("net_id", 0, type=int)))
 
     @app.get("/netze/<int:net_id>/scan")

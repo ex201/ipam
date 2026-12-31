@@ -278,3 +278,58 @@ def test_address_map():
     assert m["cells"][10]["title"] == "10.0.0.10: nas, offline"
     assert addressmap.build("10.0.0.0/16", "", "", [])["cells"] is None
     assert addressmap.build(None, "", "", []) is None
+
+
+def wait_for_scan(c):
+    for _ in range(100):
+        if not scanner.running():
+            return get(c, "/netze/1/scan").json
+        time.sleep(0.05)
+    raise AssertionError("Scan läuft noch")
+
+
+def test_single_host_scan_leaves_others_alone(net, monkeypatch):
+    with db.connect() as con:
+        scanner.store(con, 1, ["192.168.1.10", "192.168.1.11"], {}, 0)
+    calls = []
+
+    def fake_run(job, args, stdin=None, ok=(0,)):
+        calls.append((args, stdin))
+        if args[0] == "fping":
+            return ""  # antwortet nicht auf Ping
+        if "-sV" not in args:
+            return "<nmaprun/>"
+        return ('<nmaprun><host><status state="up"/><address addr="192.168.1.10" addrtype="ipv4"/>'
+                '<ports><port portid="1883"><state state="open"/><service name="mqtt"/></port></ports></host></nmaprun>')
+    monkeypatch.setattr(scanner, "_run", fake_run)
+    post(net, "/hosts/1/scan", "/hosts/1", profile="standard")
+    assert wait_for_scan(net) == {"status": "done", "detail": "192.168.1.10 ist erreichbar, 1 offener Port"}
+    assert calls[0][0][-1] == "192.168.1.10/32" and calls[-1][1] == "192.168.1.10"
+    with db.connect() as con:
+        assert [r["online"] for r in con.execute("SELECT online FROM hosts ORDER BY ip_num")] == [1, 1]
+        assert [r["port"] for r in con.execute("SELECT port FROM ports WHERE host_id=1")] == [1883]
+    assert "Letzter Scan dieses Hosts" in get(net, "/hosts/1").text
+    assert "Noch nicht gescannt" in get(net, "/netze/1").text  # kein Netzscan
+
+
+def test_single_host_scan_offline_and_login(net, monkeypatch):
+    with db.connect() as con:
+        scanner.store(con, 1, ["192.168.1.10", "192.168.1.11"], {}, 0)
+    monkeypatch.setattr(scanner, "_run", lambda job, args, **kw: "" if args[0] == "fping" else "<nmaprun/>")
+    post(net, "/hosts/1/scan", "/hosts/1", profile="hosts")
+    assert wait_for_scan(net)["detail"] == "192.168.1.10 ist nicht erreichbar"
+    with db.connect() as con:
+        assert [r["online"] for r in con.execute("SELECT online FROM hosts ORDER BY ip_num")] == [0, 1]
+    post(net, "/logout", "/")
+    assert net.post("/hosts/1/scan", base_url="https://localhost").status_code in (302, 400)
+    assert not scanner.running()
+
+
+def test_old_database_gets_scan_target(tmp_path, monkeypatch):
+    monkeypatch.setenv("IPAM_DATA", str(tmp_path))
+    db.init()
+    with db.connect() as con:
+        con.execute("ALTER TABLE scans DROP COLUMN target")
+    db.init()
+    with db.connect() as con:
+        assert "target" in {r["name"] for r in con.execute("PRAGMA table_info(scans)")}

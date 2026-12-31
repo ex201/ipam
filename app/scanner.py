@@ -12,6 +12,11 @@ PROFILES = {
     "standard": "Hosts und Ports 1–10000",
     "full": "Hosts und alle 65535 Ports",
 }
+HOST_PROFILES = {
+    "hosts": "Nur Erreichbarkeit und Name",
+    "standard": "Ports 1–10000",
+    "full": "Alle 65535 Ports",
+}
 PORT_LIMIT = {"standard": 10000, "full": 65535}
 TIMEOUT = 2 * 3600
 
@@ -30,19 +35,22 @@ def recover():
                     "WHERE status='running'", (db.now(),))
 
 
-def start(network_id, profile):
+def start(network_id, profile, target=""):
+    """Scannt das ganze Netz oder, mit target, nur diese eine Adresse daraus."""
     global _current
     with _lock:
         if _current:
             raise validate.Invalid("Es läuft schon ein Scan. Bitte warten oder abbrechen.")
         with db.connect() as con:
             net = con.execute("SELECT cidr FROM networks WHERE id=?", (network_id,)).fetchone()
-            if profile not in PROFILES or net is None or not validate.scannable(net["cidr"]):
+            cidr = f"{target}/32" if target and net and net["cidr"] else net and net["cidr"]
+            if profile not in PROFILES or not validate.scannable(cidr):
                 raise validate.Invalid("Dieses Netz kann nicht gescannt werden (nur private Netze bis /22).")
             scan_id = db.insert(con, "scans", {"network_id": network_id, "profile": profile, "status": "running",
-                                               "detail": "Suche erreichbare Hosts …", "started": db.now()})
+                                               "target": target, "started": db.now(), "detail":
+                                               f"Prüfe {target} …" if target else "Suche erreichbare Hosts …"})
         _current = {"id": scan_id, "cancel": False, "proc": None, "deadline": time.monotonic() + TIMEOUT}
-        threading.Thread(target=_work, args=(_current, network_id, net["cidr"], profile), daemon=True).start()
+        threading.Thread(target=_work, args=(_current, network_id, cidr, profile, target), daemon=True).start()
 
 
 def cancel():
@@ -121,24 +129,37 @@ def discover(job, cidr):
     return sorted(alive, key=ipaddress.IPv4Address)
 
 
-def _work(job, network_id, cidr, profile):
+def _work(job, network_id, cidr, profile, target):
     global _current
     try:
         alive = discover(job, cidr)
         found = {}
-        if alive:
-            _detail(job, f"{len(alive)} Hosts gefunden, " + (
-                "löse Namen auf …" if profile == "hosts" else "prüfe Ports …"))
+        # Ein ausdrücklich gewählter Host wird auch ohne Antwort auf die Suche auf Ports geprüft
+        targets = [target] if target and profile != "hosts" else alive
+        if targets:
+            step = "löse Namen auf …" if profile == "hosts" else "prüfe Ports …"
+            _detail(job, f"{target}: {step}" if target else f"{len(alive)} Hosts gefunden, {step}")
             args = ["nmap", "-Pn", "-R", "-T4", "--unprivileged", "-iL", "-", "-oX", "-"]
             if profile == "hosts":
                 args += ["-sn"]
             else:
                 args += ["-sT", "-sV", "--version-light", "--max-scan-delay", "5ms",
                          "-p", f"1-{PORT_LIMIT[profile]}"]
-            found = parse_nmap(_run(job, args, "\n".join(alive)))
+            found = parse_nmap(_run(job, args, "\n".join(targets)))
+        if target and not alive and found.get(target, {}).get("ports"):
+            alive = [target]
         with db.connect() as con:
-            new = store(con, network_id, alive, found, PORT_LIMIT.get(profile, 0))
-        _finish(job, "done", f"{len(alive)} Hosts erreichbar, {new} neu")
+            new = store(con, network_id, alive, found, PORT_LIMIT.get(profile, 0), target)
+        if not target:
+            detail = f"{len(alive)} Hosts erreichbar, {new} neu"
+        elif not alive:
+            detail = f"{target} ist nicht erreichbar"
+        elif profile == "hosts":
+            detail = f"{target} ist erreichbar"
+        else:
+            count = len(found.get(target, {}).get("ports", {}))
+            detail = f"{target} ist erreichbar, {count} {'offener Port' if count == 1 else 'offene Ports'}"
+        _finish(job, "done", detail)
     except Cancelled:
         _finish(job, "cancelled", "Abgebrochen, nichts übernommen")
     except Exception as e:  # der Scan-Thread darf nie still sterben
@@ -149,7 +170,7 @@ def _work(job, network_id, cidr, profile):
             _current = None
 
 
-def store(con, network_id, alive, found, port_limit):
+def store(con, network_id, alive, found, port_limit, target=""):
     """Ergebnis übernehmen. Von Hand gepflegte Namen, Notizen und Ports bleiben immer erhalten."""
     now, new = db.now(), 0
     # Netz während des Scans gelöscht oder geändert? Dann passt das Ergebnis nicht mehr.
@@ -157,7 +178,10 @@ def store(con, network_id, alive, found, port_limit):
     net = ipaddress.IPv4Network(row["cidr"]) if row and row["cidr"] else None
     if net is None or any(ipaddress.IPv4Address(ip) not in net for ip in alive):
         raise RuntimeError("Das Netz wurde während des Scans geändert")
-    con.execute("UPDATE hosts SET online=0 WHERE network_id=?", (network_id,))
+    if not target:
+        con.execute("UPDATE hosts SET online=0 WHERE network_id=?", (network_id,))
+    elif not con.execute("UPDATE hosts SET online=0 WHERE network_id=? AND ip=?", (network_id, target)).rowcount:
+        raise RuntimeError("Der Host wurde während des Scans geändert oder gelöscht")
     for ip in alive:
         info = found.get(ip, {"hostname": "", "ports": {}})
         host = con.execute("SELECT * FROM hosts WHERE ip=?", (ip,)).fetchone()

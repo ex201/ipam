@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS ports (
 CREATE TABLE IF NOT EXISTS scans (
   id INTEGER PRIMARY KEY, network_id INTEGER NOT NULL REFERENCES networks(id) ON DELETE CASCADE,
   profile TEXT NOT NULL, status TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+  target TEXT NOT NULL DEFAULT '',
   started INTEGER NOT NULL, finished INTEGER);
 """
 
@@ -55,6 +56,9 @@ def init():
             # Datenbanken von vor den DHCP-Bereichen nachrüsten
             if "dhcp" not in {r["name"] for r in con.execute("PRAGMA table_info(networks)")}:
                 con.execute("ALTER TABLE networks ADD COLUMN dhcp TEXT NOT NULL DEFAULT ''")
+            # ... und von vor dem Scan einzelner Hosts
+            if "target" not in {r["name"] for r in con.execute("PRAGMA table_info(scans)")}:
+                con.execute("ALTER TABLE scans ADD COLUMN target TEXT NOT NULL DEFAULT ''")
     finally:
         os.umask(old)
 

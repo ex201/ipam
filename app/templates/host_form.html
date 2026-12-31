@@ -3,6 +3,22 @@
 {% block body %}
 <h1>{{ 'Host bearbeiten' if host_id else 'Host eintragen' }}</h1>
 {% if message %}<p class="notice error" role="alert">{{ message }}</p>{% endif %}
+{% if scannable %}
+<section class="scan" aria-label="Scan">
+  {% if scan and scan.status == 'running' %}
+  <p id="scan" data-url="{{ url_for('scan_status', net_id=net_id) }}" role="status"><span class="spin"></span> <span id="scantext">{{ scan.detail }}</span></p>
+  <form method="post" action="{{ url_for('scan_cancel') }}">{{ csrf() }}<input type="hidden" name="host_id" value="{{ host_id }}"><button>Scan abbrechen</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('host_scan', host_id=host_id) }}">{{ csrf() }}
+    <select name="profile" aria-label="Umfang des Scans">
+      {% for key, label in host_profiles.items() %}<option value="{{ key }}" {% if key == 'standard' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button {% if busy %}disabled{% endif %}>Diesen Host scannen</button>
+  </form>
+  <p>{% if busy %}Gerade läuft ein anderer Scan.{% elif scan %}Letzter Scan dieses Hosts {{ scan.finished|when }}: {{ scan.detail }}{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
 <form method="post" class="form">{{ csrf() }}
   <label>IP-Adresse <input class="mono" name="ip" value="{{ v.ip or '' }}" required>{% if not host_id %}<small>Vorschlag: nächste nicht eingetragene Adresse</small>{% endif %}</label>
   <label>Hostname <input name="hostname" value="{{ v.hostname or '' }}" maxlength="100" autofocus><small>Ein von Hand geänderter Name wird vom Scan nicht überschrieben</small></label>

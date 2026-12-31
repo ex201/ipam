@@ -59,6 +59,7 @@ Unter **Netzrechner** lassen sich zu IP-Adresse und Netzmaske Netzgröße, erste
 - **Sitzung:** endet nach 2 Stunden ohne Aktivität, spätestens nach 12 Stunden.
 - **Scan:** nur private Netze bis /22 und nur TCP. UDP-Ports und MAC-Adressen bräuchten root im Container.
   Aus gerouteten Netzen sieht der Scan nur, was die Firewall vom Docker-Host aus durchlässt.
+- **Einzelner Host:** In der Host-Ansicht prüft „Diesen Host scannen“ nur diese Adresse; die anderen Hosts bleiben unverändert.
 - **Von Hand gepflegte** Namen, Notizen und Ports überschreibt ein Scan nie.
 - **Sicherung:** `docker compose stop`, dann `data/` kopieren (Datenbank, Sitzungsschlüssel, Zertifikat).
 - **Zertifikat:** 825 Tage gültig, wird beim Start erneuert, wenn weniger als 30 Tage bleiben.
